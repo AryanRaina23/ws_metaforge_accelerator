@@ -1,0 +1,30 @@
+﻿# Environment & secrets (none_embedded policy)
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*secret*
+*credentials*
+
+# Raw datasets & archive backups
+*.csv
+*.parquet
+data/landing/
+raw_data/
+*.zip
+
+# Spark / Delta / Python / Local Mock artifacts
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.pytest_cache/
+spark-warehouse/
+metastore_db/
+derby.log
+local_mock_data/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/

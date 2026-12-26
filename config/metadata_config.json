@@ -1,0 +1,936 @@
+{
+  "config_version": "1.0.0",
+  "project": "MDEA - Metadata-Driven Bronze-Silver Accelerator",
+  "datasets": [
+    {
+      "dataset_id": "olist_customers",
+      "description": "Customer master (SCD2 source)",
+      "enabled": true,
+      "source": {
+        "format": "csv",
+        "file_name": "olist_customers_dataset.csv",
+        "options": {
+          "header": "true",
+          "inferSchema": "false",
+          "encoding": "UTF-8"
+        }
+      },
+      "bronze": {
+        "table": "bronze_olist_customers",
+        "write_mode": "append"
+      },
+      "silver": {
+        "table": "silver_olist_customers",
+        "load_mode": "merge",
+        "business_keys": [
+          "customer_id"
+        ],
+        "mappings": [
+          {
+            "source": "customer_id",
+            "target": "customer_id",
+            "type": "string",
+            "standardize": [
+              "trim"
+            ]
+          },
+          {
+            "source": "customer_unique_id",
+            "target": "customer_unique_id",
+            "type": "string",
+            "standardize": [
+              "trim"
+            ]
+          },
+          {
+            "source": "customer_zip_code_prefix",
+            "target": "customer_zip_code_prefix",
+            "type": "string",
+            "standardize": [
+              "trim"
+            ]
+          },
+          {
+            "source": "customer_city",
+            "target": "customer_city",
+            "type": "string",
+            "standardize": [
+              "trim",
+              "lower"
+            ]
+          },
+          {
+            "source": "customer_state",
+            "target": "customer_state",
+            "type": "string",
+            "standardize": [
+              "trim",
+              "upper"
+            ]
+          }
+        ],
+        "dedup": {
+          "keys": [
+            "customer_id"
+          ],
+          "order_by": "_ingestion_ts_utc",
+          "direction": "desc"
+        },
+        "quality_rules": [
+          {
+            "rule_id": "cust_keys_not_null",
+            "type": "not_null",
+            "columns": [
+              "customer_id",
+              "customer_unique_id"
+            ],
+            "on_fail": "reject"
+          },
+          {
+            "rule_id": "cust_state_format",
+            "type": "regex",
+            "column": "customer_state",
+            "pattern": "^[A-Z]{2}$",
+            "on_fail": "reject"
+          },
+          {
+            "rule_id": "cust_zip_format",
+            "type": "regex",
+            "column": "customer_zip_code_prefix",
+            "pattern": "^[0-9]{5}$",
+            "on_fail": "warn"
+          }
+        ]
+      },
+      "scd2": {
+        "enabled": true,
+        "target_table": "silver_customer_history",
+        "business_keys": [
+          "customer_unique_id"
+        ],
+        "tracked_attributes": [
+          "customer_zip_code_prefix",
+          "customer_city",
+          "customer_state"
+        ],
+        "conflict_resolution": {
+          "order_by": "customer_id",
+          "direction": "desc"
+        }
+      }
+    },
+    {
+      "dataset_id": "olist_orders",
+      "description": "Orders (JSON source)",
+      "enabled": true,
+      "source": {
+        "format": "json",
+        "file_name": "olist_orders_dataset.json",
+        "options": {
+          "multiLine": "true",
+          "primitivesAsString": "true"
+        }
+      },
+      "bronze": {
+        "table": "bronze_olist_orders",
+        "write_mode": "append"
+      },
+      "silver": {
+        "table": "silver_olist_orders",
+        "load_mode": "merge",
+        "business_keys": [
+          "order_id"
+        ],
+        "mappings": [
+          {
+            "source": "order_id",
+            "target": "order_id",
+            "type": "string",
+            "standardize": [
+              "trim"
+            ]
+          },
+          {
+            "source": "customer_id",
+            "target": "customer_id",
+            "type": "string",
+            "standardize": [
+              "trim"
+            ]
+          },
+          {
+            "source": "order_status",
+            "target": "order_status",
+            "type": "string",
+            "standardize": [
+              "trim",
+              "lower"
+            ]
+          },
+          {
+            "source": "order_purchase_timestamp",
+            "target": "order_purchase_timestamp",
+            "type": "timestamp",
+            "format": "yyyy-MM-dd HH:mm:ss"
+          },
+          {
+            "source": "order_approved_at",
+            "target": "order_approved_at",
+            "type": "timestamp",
+            "format": "yyyy-MM-dd HH:mm:ss"
+          },
+          {
+            "source": "order_delivered_carrier_date",
+            "target": "order_delivered_carrier_date",
+            "type": "timestamp",
+            "format": "yyyy-MM-dd HH:mm:ss"
+          },
+          {
+            "source": "order_delivered_customer_date",
+            "target": "order_delivered_customer_date",
+            "type": "timestamp",
+            "format": "yyyy-MM-dd HH:mm:ss"
+          },
+          {
+            "source": "order_estimated_delivery_date",
+            "target": "order_estimated_delivery_date",
+            "type": "timestamp",
+            "format": "yyyy-MM-dd HH:mm:ss"
+          }
+        ],
+        "dedup": {
+          "keys": [
+            "order_id"
+          ],
+          "order_by": "_ingestion_ts_utc",
+          "direction": "desc"
+        },
+        "quality_rules": [
+          {
+            "rule_id": "ord_keys_not_null",
+            "type": "not_null",
+            "columns": [
+              "order_id",
+              "customer_id",
+              "order_purchase_timestamp"
+            ],
+            "on_fail": "reject"
+          },
+          {
+            "rule_id": "ord_status_valid",
+            "type": "allowed_values",
+            "column": "order_status",
+            "values": [
+              "delivered",
+              "shipped",
+              "canceled",
+              "unavailable",
+              "invoiced",
+              "processing",
+              "created",
+              "approved"
+            ],
+            "on_fail": "reject"
+          }
+        ]
+      }
+    },
+    {
+      "dataset_id": "olist_order_items",
+      "description": "Order line items",
+      "enabled": true,
+      "source": {
+        "format": "csv",
+        "file_name": "olist_order_items_dataset.csv",
+        "options": {
+          "header": "true",
+          "inferSchema": "false",
+          "encoding": "UTF-8"
+        }
+      },
+      "bronze": {
+        "table": "bronze_olist_order_items",
+        "write_mode": "append"
+      },
+      "silver": {
+        "table": "silver_olist_order_items",
+        "load_mode": "merge",
+        "business_keys": [
+          "order_id",
+          "order_item_id"
+        ],
+        "mappings": [
+          {
+            "source": "order_id",
+            "target": "order_id",
+            "type": "string",
+            "standardize": [
+              "trim"
+            ]
+          },
+          {
+            "source": "order_item_id",
+            "target": "order_item_id",
+            "type": "int"
+          },
+          {
+            "source": "product_id",
+            "target": "product_id",
+            "type": "string",
+            "standardize": [
+              "trim"
+            ]
+          },
+          {
+            "source": "seller_id",
+            "target": "seller_id",
+            "type": "string",
+            "standardize": [
+              "trim"
+            ]
+          },
+          {
+            "source": "shipping_limit_date",
+            "target": "shipping_limit_date",
+            "type": "timestamp",
+            "format": "yyyy-MM-dd HH:mm:ss"
+          },
+          {
+            "source": "price",
+            "target": "price",
+            "type": "double"
+          },
+          {
+            "source": "freight_value",
+            "target": "freight_value",
+            "type": "double"
+          }
+        ],
+        "dedup": {
+          "keys": [
+            "order_id",
+            "order_item_id"
+          ],
+          "order_by": "_ingestion_ts_utc",
+          "direction": "desc"
+        },
+        "quality_rules": [
+          {
+            "rule_id": "item_keys_not_null",
+            "type": "not_null",
+            "columns": [
+              "order_id",
+              "order_item_id",
+              "product_id",
+              "seller_id"
+            ],
+            "on_fail": "reject"
+          },
+          {
+            "rule_id": "item_price_non_negative",
+            "type": "range",
+            "column": "price",
+            "on_fail": "reject",
+            "min": 0
+          },
+          {
+            "rule_id": "item_freight_non_negative",
+            "type": "range",
+            "column": "freight_value",
+            "on_fail": "reject",
+            "min": 0
+          },
+          {
+            "rule_id": "item_price_outlier_iqr",
+            "type": "statistical_outlier",
+            "column": "price",
+            "method": "iqr",
+            "threshold": 3.0,
+            "on_fail": "warn"
+          }
+        ]
+      }
+    },
+    {
+      "dataset_id": "olist_order_payments",
+      "description": "Order payments",
+      "enabled": true,
+      "source": {
+        "format": "csv",
+        "file_name": "olist_order_payments_dataset.csv",
+        "options": {
+          "header": "true",
+          "inferSchema": "false",
+          "encoding": "UTF-8"
+        }
+      },
+      "bronze": {
+        "table": "bronze_olist_order_payments",
+        "write_mode": "append"
+      },
+      "silver": {
+        "table": "silver_olist_order_payments",
+        "load_mode": "merge",
+        "business_keys": [
+          "order_id",
+          "payment_sequential"
+        ],
+        "mappings": [
+          {
+            "source": "order_id",
+            "target": "order_id",
+            "type": "string",
+            "standardize": [
+              "trim"
+            ]
+          },
+          {
+            "source": "payment_sequential",
+            "target": "payment_sequential",
+            "type": "int"
+          },
+          {
+            "source": "payment_type",
+            "target": "payment_type",
+            "type": "string",
+            "standardize": [
+              "trim",
+              "lower"
+            ]
+          },
+          {
+            "source": "payment_installments",
+            "target": "payment_installments",
+            "type": "int"
+          },
+          {
+            "source": "payment_value",
+            "target": "payment_value",
+            "type": "double"
+          }
+        ],
+        "dedup": {
+          "keys": [
+            "order_id",
+            "payment_sequential"
+          ],
+          "order_by": "_ingestion_ts_utc",
+          "direction": "desc"
+        },
+        "quality_rules": [
+          {
+            "rule_id": "pay_keys_not_null",
+            "type": "not_null",
+            "columns": [
+              "order_id",
+              "payment_sequential"
+            ],
+            "on_fail": "reject"
+          },
+          {
+            "rule_id": "pay_type_valid",
+            "type": "allowed_values",
+            "column": "payment_type",
+            "values": [
+              "credit_card",
+              "boleto",
+              "voucher",
+              "debit_card",
+              "not_defined"
+            ],
+            "on_fail": "reject"
+          },
+          {
+            "rule_id": "pay_value_non_negative",
+            "type": "range",
+            "column": "payment_value",
+            "on_fail": "reject",
+            "min": 0
+          },
+          {
+            "rule_id": "pay_value_outlier_iqr",
+            "type": "statistical_outlier",
+            "column": "payment_value",
+            "method": "iqr",
+            "threshold": 3.0,
+            "on_fail": "warn"
+          }
+        ]
+      }
+    },
+    {
+      "dataset_id": "olist_order_reviews",
+      "description": "Order reviews",
+      "enabled": true,
+      "source": {
+        "format": "csv",
+        "file_name": "olist_order_reviews_dataset.csv",
+        "options": {
+          "header": "true",
+          "inferSchema": "false",
+          "encoding": "UTF-8",
+          "multiLine": "true",
+          "quote": "\"",
+          "escape": "\""
+        }
+      },
+      "bronze": {
+        "table": "bronze_olist_order_reviews",
+        "write_mode": "append"
+      },
+      "silver": {
+        "table": "silver_olist_order_reviews",
+        "load_mode": "merge",
+        "business_keys": [
+          "review_id",
+          "order_id"
+        ],
+        "mappings": [
+          {
+            "source": "review_id",
+            "target": "review_id",
+            "type": "string",
+            "standardize": [
+              "trim"
+            ]
+          },
+          {
+            "source": "order_id",
+            "target": "order_id",
+            "type": "string",
+            "standardize": [
+              "trim"
+            ]
+          },
+          {
+            "source": "review_score",
+            "target": "review_score",
+            "type": "int"
+          },
+          {
+            "source": "review_comment_title",
+            "target": "review_comment_title",
+            "type": "string",
+            "standardize": [
+              "trim",
+              "null_if_blank"
+            ]
+          },
+          {
+            "source": "review_comment_message",
+            "target": "review_comment_message",
+            "type": "string",
+            "standardize": [
+              "trim",
+              "null_if_blank"
+            ]
+          },
+          {
+            "source": "review_creation_date",
+            "target": "review_creation_date",
+            "type": "timestamp",
+            "format": "yyyy-MM-dd HH:mm:ss"
+          },
+          {
+            "source": "review_answer_timestamp",
+            "target": "review_answer_timestamp",
+            "type": "timestamp",
+            "format": "yyyy-MM-dd HH:mm:ss"
+          }
+        ],
+        "dedup": {
+          "keys": [
+            "review_id",
+            "order_id"
+          ],
+          "order_by": "_ingestion_ts_utc",
+          "direction": "desc"
+        },
+        "quality_rules": [
+          {
+            "rule_id": "rev_keys_not_null",
+            "type": "not_null",
+            "columns": [
+              "review_id",
+              "order_id"
+            ],
+            "on_fail": "reject"
+          },
+          {
+            "rule_id": "rev_score_range",
+            "type": "range",
+            "column": "review_score",
+            "on_fail": "reject",
+            "min": 1,
+            "max": 5
+          }
+        ]
+      }
+    },
+    {
+      "dataset_id": "olist_geolocation",
+      "description": "Geolocation reference",
+      "enabled": true,
+      "source": {
+        "format": "csv",
+        "file_name": "olist_geolocation_dataset.csv",
+        "options": {
+          "header": "true",
+          "inferSchema": "false",
+          "encoding": "UTF-8"
+        }
+      },
+      "bronze": {
+        "table": "bronze_olist_geolocation",
+        "write_mode": "append"
+      },
+      "silver": {
+        "table": "silver_olist_geolocation",
+        "load_mode": "overwrite",
+        "business_keys": [
+          "geolocation_zip_code_prefix",
+          "geolocation_lat",
+          "geolocation_lng"
+        ],
+        "mappings": [
+          {
+            "source": "geolocation_zip_code_prefix",
+            "target": "geolocation_zip_code_prefix",
+            "type": "string",
+            "standardize": [
+              "trim"
+            ]
+          },
+          {
+            "source": "geolocation_lat",
+            "target": "geolocation_lat",
+            "type": "double"
+          },
+          {
+            "source": "geolocation_lng",
+            "target": "geolocation_lng",
+            "type": "double"
+          },
+          {
+            "source": "geolocation_city",
+            "target": "geolocation_city",
+            "type": "string",
+            "standardize": [
+              "trim",
+              "lower"
+            ]
+          },
+          {
+            "source": "geolocation_state",
+            "target": "geolocation_state",
+            "type": "string",
+            "standardize": [
+              "trim",
+              "upper"
+            ]
+          }
+        ],
+        "dedup": {
+          "keys": [
+            "geolocation_zip_code_prefix",
+            "geolocation_lat",
+            "geolocation_lng"
+          ],
+          "order_by": "_ingestion_ts_utc",
+          "direction": "desc"
+        },
+        "quality_rules": [
+          {
+            "rule_id": "geo_keys_not_null",
+            "type": "not_null",
+            "columns": [
+              "geolocation_zip_code_prefix",
+              "geolocation_lat",
+              "geolocation_lng"
+            ],
+            "on_fail": "reject"
+          },
+          {
+            "rule_id": "geo_lat_brazil",
+            "type": "range",
+            "column": "geolocation_lat",
+            "on_fail": "reject",
+            "min": -35,
+            "max": 6
+          },
+          {
+            "rule_id": "geo_lng_brazil",
+            "type": "range",
+            "column": "geolocation_lng",
+            "on_fail": "reject",
+            "min": -75,
+            "max": -34
+          }
+        ]
+      }
+    },
+    {
+      "dataset_id": "olist_products",
+      "description": "Product master (JSON source)",
+      "enabled": true,
+      "source": {
+        "format": "json",
+        "file_name": "olist_products_dataset.json",
+        "options": {
+          "multiLine": "true",
+          "primitivesAsString": "true"
+        }
+      },
+      "bronze": {
+        "table": "bronze_olist_products",
+        "write_mode": "append"
+      },
+      "silver": {
+        "table": "silver_olist_products",
+        "load_mode": "merge",
+        "business_keys": [
+          "product_id"
+        ],
+        "mappings": [
+          {
+            "source": "product_id",
+            "target": "product_id",
+            "type": "string",
+            "standardize": [
+              "trim"
+            ]
+          },
+          {
+            "source": "product_category_name",
+            "target": "product_category_name",
+            "type": "string",
+            "standardize": [
+              "trim",
+              "lower",
+              "null_if_blank"
+            ]
+          },
+          {
+            "source": "product_name_lenght",
+            "target": "product_name_length",
+            "type": "int"
+          },
+          {
+            "source": "product_description_lenght",
+            "target": "product_description_length",
+            "type": "int"
+          },
+          {
+            "source": "product_photos_qty",
+            "target": "product_photos_qty",
+            "type": "int"
+          },
+          {
+            "source": "product_weight_g",
+            "target": "product_weight_g",
+            "type": "int"
+          },
+          {
+            "source": "product_length_cm",
+            "target": "product_length_cm",
+            "type": "int"
+          },
+          {
+            "source": "product_height_cm",
+            "target": "product_height_cm",
+            "type": "int"
+          },
+          {
+            "source": "product_width_cm",
+            "target": "product_width_cm",
+            "type": "int"
+          }
+        ],
+        "dedup": {
+          "keys": [
+            "product_id"
+          ],
+          "order_by": "_ingestion_ts_utc",
+          "direction": "desc"
+        },
+        "quality_rules": [
+          {
+            "rule_id": "prod_key_not_null",
+            "type": "not_null",
+            "columns": [
+              "product_id"
+            ],
+            "on_fail": "reject"
+          },
+          {
+            "rule_id": "prod_weight_non_negative",
+            "type": "range",
+            "column": "product_weight_g",
+            "on_fail": "warn",
+            "min": 0
+          },
+          {
+            "rule_id": "prod_photos_non_negative",
+            "type": "range",
+            "column": "product_photos_qty",
+            "on_fail": "warn",
+            "min": 0
+          }
+        ]
+      }
+    },
+    {
+      "dataset_id": "olist_sellers",
+      "description": "Seller master (JSON source)",
+      "enabled": true,
+      "source": {
+        "format": "json",
+        "file_name": "olist_sellers_dataset.json",
+        "options": {
+          "multiLine": "true",
+          "primitivesAsString": "true"
+        }
+      },
+      "bronze": {
+        "table": "bronze_olist_sellers",
+        "write_mode": "append"
+      },
+      "silver": {
+        "table": "silver_olist_sellers",
+        "load_mode": "merge",
+        "business_keys": [
+          "seller_id"
+        ],
+        "mappings": [
+          {
+            "source": "seller_id",
+            "target": "seller_id",
+            "type": "string",
+            "standardize": [
+              "trim"
+            ]
+          },
+          {
+            "source": "seller_zip_code_prefix",
+            "target": "seller_zip_code_prefix",
+            "type": "string",
+            "standardize": [
+              "trim"
+            ]
+          },
+          {
+            "source": "seller_city",
+            "target": "seller_city",
+            "type": "string",
+            "standardize": [
+              "trim",
+              "lower"
+            ]
+          },
+          {
+            "source": "seller_state",
+            "target": "seller_state",
+            "type": "string",
+            "standardize": [
+              "trim",
+              "upper"
+            ]
+          }
+        ],
+        "dedup": {
+          "keys": [
+            "seller_id"
+          ],
+          "order_by": "_ingestion_ts_utc",
+          "direction": "desc"
+        },
+        "quality_rules": [
+          {
+            "rule_id": "sell_key_not_null",
+            "type": "not_null",
+            "columns": [
+              "seller_id"
+            ],
+            "on_fail": "reject"
+          },
+          {
+            "rule_id": "sell_state_format",
+            "type": "regex",
+            "column": "seller_state",
+            "pattern": "^[A-Z]{2}$",
+            "on_fail": "reject"
+          },
+          {
+            "rule_id": "sell_zip_format",
+            "type": "regex",
+            "column": "seller_zip_code_prefix",
+            "pattern": "^[0-9]{5}$",
+            "on_fail": "warn"
+          }
+        ]
+      }
+    },
+    {
+      "dataset_id": "olist_category_translation",
+      "description": "Category name lookup (JSON source)",
+      "enabled": true,
+      "source": {
+        "format": "json",
+        "file_name": "product_category_name_translation.json",
+        "options": {
+          "multiLine": "true",
+          "primitivesAsString": "true"
+        }
+      },
+      "bronze": {
+        "table": "bronze_olist_category_translation",
+        "write_mode": "append"
+      },
+      "silver": {
+        "table": "silver_olist_category_translation",
+        "load_mode": "overwrite",
+        "business_keys": [
+          "product_category_name"
+        ],
+        "mappings": [
+          {
+            "source": "product_category_name",
+            "target": "product_category_name",
+            "type": "string",
+            "standardize": [
+              "trim",
+              "lower"
+            ]
+          },
+          {
+            "source": "product_category_name_english",
+            "target": "product_category_name_english",
+            "type": "string",
+            "standardize": [
+              "trim",
+              "lower"
+            ]
+          }
+        ],
+        "dedup": {
+          "keys": [
+            "product_category_name"
+          ],
+          "order_by": "_ingestion_ts_utc",
+          "direction": "desc"
+        },
+        "quality_rules": [
+          {
+            "rule_id": "cat_keys_not_null",
+            "type": "not_null",
+            "columns": [
+              "product_category_name",
+              "product_category_name_english"
+            ],
+            "on_fail": "reject"
+          }
+        ]
+      }
+    }
+  ]
+}
